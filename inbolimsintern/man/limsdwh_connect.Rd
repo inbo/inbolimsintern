@@ -13,12 +13,11 @@ limsdwh_connect(deployment = "prd", use_rodbc = FALSE, uidpwd = "")
 
 \item{uidpwd}{not used for the moment}
 }
-<<<<<<< HEAD
+
 \value{
 odbc database connection object
 }
-=======
->>>>>>> origin/main
+
 \description{
 Connect to the lims datawarehouse using a trusted connection as INBO staff member
 }

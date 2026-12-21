@@ -154,7 +154,11 @@ for (i in seq_len(nrow(combis))) {
     
     # Create tables
     plot_widgets[[comb]][["smry"]] <- DT::datatable(htmldata[["summary"]], options = list(pageLength = 10))
-    plot_widgets[[comb]][["data"]] <- DT::datatable(htmldata[["tabel"]], options = list(pageLength = 25))
+    plot_widgets[[comb]][["data"]] <- DT::datatable(
+      htmldata[["tabel"]],
+      extensions = "Buttons",
+      options = list(pageLength = 25, dom = "Bfrtip", buttons = c("copy", "csv"))
+    )
     plot_widgets[[comb]][["out3s"]] <- DT::datatable(htmldata[["out3s"]], options = list(pageLength = 10))
     
     #log_message(paste("    Widget created successfully"))
