@@ -14,7 +14,9 @@ Imports:
     DBI,
     dplyr,
     ggplot2,
+    grDevices,
     htmlwidgets,
+    jsonlite,
     odbc,
     plotly,
     purrr,
@@ -32,6 +34,6 @@ Suggests:
     knitr,
     kableExtra,
     rmarkdown,
-    testthat (>= 2.1.0)
+    testthat (>= 3.0.0)
 RoxygenNote: 7.3.3
 Encoding: UTF-8
