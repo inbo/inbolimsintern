@@ -124,9 +124,10 @@ html_escape <- function(x) {
 build_qc_sql_from_template <- function(conn,
                                        analysis,
                                        components,
-                                       earliest,
-                                       latest,
+                                       earliest = NULL,
+                                       latest = NULL,
                                        maxpoints = 30L,
+                                       use_date_filter = FALSE,
                                        template_path = NULL) {
   if (is.null(analysis) || !nzchar(trimws(analysis[1]))) {
     stop("Parameter 'analysis' cannot be empty.")
@@ -135,44 +136,58 @@ build_qc_sql_from_template <- function(conn,
   if (!length(components)) {
     stop("Parameter 'components' must contain at least one component.")
   }
-
-  # Locate template inside installed package unless overridden (e.g. local test)
+  
   if (is.null(template_path) || !nzchar(template_path)) {
     template_path <- system.file("sql", "qc_shewhart_query.sql", package = "inbolimsintern")
   }
   if (!nzchar(template_path) || !file.exists(template_path)) {
     stop("SQL template 'qc_shewhart_query.sql' not found. Check inst/sql/ in inbolimsintern.")
   }
-
+  
   sql_tpl <- paste(readLines(template_path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-
-  # Quote helper using N'...' prefix so SQL Server preserves Unicode characters
+  
   quote_nvarchar <- function(vals) {
     vals <- enc2utf8(as.character(vals))
     if (!is.null(conn) && DBI::dbIsValid(conn)) {
       q <- as.character(DBI::dbQuoteString(conn, vals))
-      # Ensure N' prefix on SQL Server literals
       ifelse(grepl("^N'", q), q, paste0("N", q))
     } else {
       paste0("N'", gsub("'", "''", vals, fixed = TRUE), "'")
     }
   }
-
-  iso_earliest <- clean_odbc_timestamp(earliest)
-  iso_latest   <- clean_odbc_timestamp(latest)
-  max_pts      <- as.integer(maxpoints[1])
+  
+  q_earliest <- if (!is.null(earliest) && nzchar(trimws(as.character(earliest[1])))) {
+    paste0("'", clean_odbc_timestamp(earliest), "'")
+  } else {
+    "'1900-01-01 00:00:00'"
+  }
+  
+  q_latest <- if (!is.null(latest) && nzchar(trimws(as.character(latest[1])))) {
+    paste0("'", clean_odbc_timestamp(latest), "'")
+  } else {
+    "'2099-12-31 23:59:59'"
+  }
+  
+  # Optional upper date cutoff (+2h buffer for LabWare UTC vs SQL Server CET/CEST)
+  date_filter_sql <- if (isTRUE(use_date_filter) && !is.null(latest) && nzchar(trimws(as.character(latest[1])))) {
+    sprintf("AND r.ENTERED_ON <= DATEADD(hour, 2, CONVERT(datetime, %s, 120))", q_latest)
+  } else {
+    ""
+  }
+  
+  max_pts <- as.integer(maxpoints[1])
   if (is.na(max_pts) || max_pts <= 0L) max_pts <- 30L
-
-  q_ana      <- quote_nvarchar(analysis[1])
-  q_comps    <- paste(quote_nvarchar(components), collapse = ", ")
-  q_earliest <- paste0("'", iso_earliest, "'")
-  q_latest   <- paste0("'", iso_latest, "'")
-
-  sql_out <- gsub("{{ANALYSIS}}",   q_ana,                 sql_tpl, fixed = TRUE)
-  sql_out <- gsub("{{COMPONENTS}}", q_comps,               sql_out, fixed = TRUE)
-  sql_out <- gsub("{{EARLIEST}}",   q_earliest,            sql_out, fixed = TRUE)
-  sql_out <- gsub("{{LATEST}}",     q_latest,              sql_out, fixed = TRUE)
-  sql_out <- gsub("{{MAX_POINTS}}", as.character(max_pts), sql_out, fixed = TRUE)
-
+  
+  q_ana   <- quote_nvarchar(analysis[1])
+  q_comps <- paste(quote_nvarchar(components), collapse = ", ")
+  
+  sql_out <- gsub("{{ANALYSIS}}",    q_ana,                 sql_tpl, fixed = TRUE)
+  sql_out <- gsub("{{COMPONENTS}}",  q_comps,               sql_out, fixed = TRUE)
+  sql_out <- gsub("{{EARLIEST}}",    q_earliest,            sql_out, fixed = TRUE)
+  sql_out <- gsub("{{LATEST}}",      q_latest,              sql_out, fixed = TRUE)
+  sql_out <- gsub("{{DATE_FILTER}}", date_filter_sql,       sql_out, fixed = TRUE)
+  sql_out <- gsub("{{MAX_POINTS}}",  as.character(max_pts), sql_out, fixed = TRUE)
+  
   sql_out
 }
+

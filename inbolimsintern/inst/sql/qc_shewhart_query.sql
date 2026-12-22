@@ -27,7 +27,7 @@ FilteredResults AS (
         CAST(
             DENSE_RANK() OVER (
                 PARTITION BY r.ANALYSIS, s.SAMPLE_NAME, r.NAME
-                ORDER BY COALESCE(b.C_DATE_BATCHRUN, r.ENTERED_ON) DESC, bo.BATCH DESC
+                ORDER BY b.C_DATE_BATCHRUN DESC, bo.BATCH DESC
             ) AS INT
         ) AS RECENT_BATCH_RANK,
         s.SAMPLE_NUMBER,
@@ -50,7 +50,6 @@ FilteredResults AS (
         ps.C_CTR_SD,
         ps.PRODUCT,
         ps.VERSION,
-        COALESCE(b.C_DATE_BATCHRUN, r.ENTERED_ON) AS SORT_BATCHDATE,
         b.C_DATE_BATCHRUN
     FROM LatestComp lc
     INNER JOIN result r ON r.ANALYSIS = lc.ANALYSIS AND r.NAME = lc.NAME
@@ -60,20 +59,18 @@ FilteredResults AS (
     INNER JOIN batch_objects bo ON bo.OBJECT_ID = t.TEST_NUMBER
     INNER JOIN batch b ON b.NAME = bo.BATCH
     INNER JOIN LatestProd lp ON lp.NAME = s.PRODUCT
-    INNER JOIN product_spec ps
+    LEFT JOIN product_spec ps
         ON ps.PRODUCT = s.PRODUCT
         AND ps.VERSION = lp.ProdVersion
         AND ps.GRADE = s.PRODUCT_GRADE
         AND ps.ANALYSIS = t.ANALYSIS
         AND ps.COMPONENT = r.NAME
     WHERE t.ANALYSIS = {{ANALYSIS}}
-      AND r.ENTERED_ON > CONVERT(datetime, {{EARLIEST}}, 120)
-      AND r.ENTERED_ON <= CONVERT(datetime, {{LATEST}}, 120)
       AND r.NUMERIC_ENTRY IS NOT NULL
-      AND (s.SAMPLE_TYPE IS NULL OR s.SAMPLE_TYPE <> 'DUP')
-      AND (qcs.QC_TYPE IS NULL OR qcs.QC_TYPE <> 'DUP')
+      AND s.SAMPLE_TYPE <> 'DUP'
       AND r.STATUS IN ('E', 'M', 'A')
       AND ps.C_CTR_ADD = 'T'
+      {{DATE_FILTER}}
 ),
 RecentSubset AS (
     SELECT *
@@ -84,13 +81,13 @@ SELECT
     CAST(
         DENSE_RANK() OVER (
             PARTITION BY ANALYSIS, SAMPLE_NAME, NAME
-            ORDER BY SORT_BATCHDATE ASC, BATCH ASC
+            ORDER BY C_DATE_BATCHRUN ASC, BATCH ASC
         ) AS INT
     ) AS BATCHNR,
     CAST(
         ROW_NUMBER() OVER (
             PARTITION BY BATCH, ANALYSIS, NAME, SAMPLE_NAME
-            ORDER BY ORDER_NUMBER ASC, ENTERED_ON ASC
+            ORDER BY ENTERED_ON ASC
         ) AS INT
     ) AS REPLICATE_NUMBER,
     SAMPLE_NUMBER,

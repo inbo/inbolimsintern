@@ -8,9 +8,10 @@ build_qc_sql_from_template(
   conn,
   analysis,
   components,
-  earliest,
-  latest,
+  earliest = NULL,
+  latest = NULL,
   maxpoints = 30L,
+  use_date_filter = FALSE,
   template_path = NULL
 )
 }

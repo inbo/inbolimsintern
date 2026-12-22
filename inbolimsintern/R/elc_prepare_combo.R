@@ -33,20 +33,22 @@ elc_prepare_combo <- function(plotdata,
   
   colnames(plotdata) <- toupper(colnames(plotdata))
   
-  # Sort chronologically by BATCHNR, then ORDER_NUMBER (with ENTERED_ON tie-breaker)
+  # Sort chronologically by BATCHNR, then ORDER_NUMBER (with REPLICATE_NUMBER tie-breaker)
   ord_num <- if ("ORDER_NUMBER" %in% names(plotdata)) as.numeric(plotdata$ORDER_NUMBER) else seq_len(nrow(plotdata))
   ord_num[is.na(ord_num)] <- Inf
-  ord <- order(as.integer(plotdata$BATCHNR), ord_num)
+  rep_num <- if ("REPLICATE_NUMBER" %in% names(plotdata)) as.numeric(plotdata$REPLICATE_NUMBER) else seq_len(nrow(plotdata))
+  ord <- order(as.integer(plotdata$BATCHNR), ord_num, rep_num)
   data <- plotdata[ord, , drop = FALSE]
   
   n <- nrow(data)
+  batch_key        <- as.character(data$BATCH)
   data$BATCHNR     <- as.integer(data$BATCHNR)
   data$ENTRY       <- as.numeric(data$ENTRY)
-  data$CHECK_RULES <- !duplicated(data$BATCHNR)
+  data$CHECK_RULES <- !duplicated(batch_key)
   data$ORDER       <- seq_len(n)
   
-  # Within-batch sequence: 1 = evaluated point, 2..k = additional QC samples in same batch
-  data$ORDER_WITHIN_BATCH <- ave(data$BATCHNR, data$BATCHNR, FUN = seq_along)
+  # Within-batch sequence grouped strictly by BATCH name (1 = evaluated, 2..k = blue replicates)
+  data$ORDER_WITHIN_BATCH <- ave(seq_len(n), batch_key, FUN = seq_along)
   
   max_ver <- suppressWarnings(max(data$VERSION, na.rm = TRUE))
   is_max_ver <- if (is.finite(max_ver)) (!is.na(data$VERSION) & data$VERSION == max_ver) else rep(TRUE, n)
