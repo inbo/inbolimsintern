@@ -65,10 +65,23 @@ elc_ggplot_shewhart <- function(prepped, use_zoom = TRUE) {
     )
   }
 
+  rep_df <- df[!df$CHECK_RULES, , drop = FALSE]
+  
+  if (nrow(rep_df) > 0L) {
+    p <- p + ggplot2::geom_point(
+      data    = rep_df,
+      mapping = ggplot2::aes(x = .data[["BATCHNR"]], y = .data[["ENTRY"]]),
+      colour  = rep_df$COLOR,
+      size    = rep_df$SIZE
+    )
+  }
+  
   p <- p +
     ggplot2::geom_point(
-      colour = df$COLOR,
-      size   = df$SIZE
+      data    = eval_df,
+      mapping = ggplot2::aes(x = .data[["BATCHNR"]], y = .data[["ENTRY"]]),
+      colour  = eval_df$COLOR,
+      size    = eval_df$SIZE
     ) +
     ggplot2::scale_x_continuous(
       breaks = eval_df$BATCHNR,
@@ -83,7 +96,7 @@ elc_ggplot_shewhart <- function(prepped, use_zoom = TRUE) {
     ) +
     ggplot2::theme_bw() +
     ggplot2::theme(
-      axis.text.x = ggplot2::element_text(angle = 90, hjust = 1, vjust = 0.5, size = text_size),
+      axis.text.x   = ggplot2::element_text(angle = 90, hjust = 1, vjust = 0.5, size = text_size),
       plot.subtitle = ggplot2::element_text(size = 9, colour = "#334155")
     )
 

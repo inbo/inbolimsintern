@@ -13,7 +13,7 @@ elc_prepare_combo(
   max_s_plot = 5,
   digits = 5L,
   reverse_table_order = TRUE,
-  pbl_symmetric = FALSE
+  pbl_symmetric = TRUE
 )
 }
 \arguments{
@@ -27,32 +27,20 @@ elc_prepare_combo(
 
 \item{expected_sd}{Optional manual override for `C_CTR_SD`.}
 
-\item{max_s_plot}{Zoom threshold multiplier (default `5` for 5-sigma window).}
+\item{max_s_plot}{Zoom threshold multiplier (default `5`).}
 
 \item{digits}{Rounding precision for tables and tooltips.}
 
 \item{reverse_table_order}{Logical; if `TRUE`, newest batches appear at top of HTML table.}
 
-\item{pbl_symmetric}{Logical; if `FALSE` (default), `CTR PBL` draws only the upper `+0.5 * RG` red line.}
+\item{pbl_symmetric}{Logical; default `TRUE` draws both `-0.5 * RG` and `+0.5 * RG` red lines.}
 }
 \value{
 Named list with `plot_data`, `borders`, `chart`, `summary`, `tabel`, and `out3s`.
 }
 \description{
-Key deviations from the legacy elc_htmldata() function:
-1. Pure Base R indexing: Replaces dplyr::arrange(), group_by(), filter(),
-   and left_join() with direct integer index vectors (`idx <- which(...)`).
-   This avoids loading tidyverse namespaces and prevents duplicate-value
-   Cartesian join bugs if two batches ever had identical ORDER/ENTRY pairs.
-2. Three distinct limit & rule modes based on LabWare SAMPLE_TYPE (QC_TYPES):
-   - PRBLANCO ("CTR_PBL"): Blue line = 0, Red line = 0.5 * CLAMP_LOW.
-     Active rules: R1, R3 (around 0), R4. R2 disabled.
-   - CONTROL ("CTR_RF"): Blue line = C_CERTIFIED_VALUE (CV),
-     Red lines = 0.9 * CV and 1.1 * CV.
-     Active rules: R1, R3 (around CV), R4. R2 disabled.
-   - PRCONTROL (Matrixreferentie) / BLANK / others ("SHEWHART"):
-     Classic 7 borders (-3s..+3s around C_CTR_X; BLANK triggers R1 from 2s).
-     Active rules: R1, R2a, R3, R4.
-3. Dual-purpose output: Returns both `chart` (compact list for JS JSON) and
-   `plot_data` + `borders` (data frames ready for elc_ggplot_shewhart()).
+Chart selection driven by QC_SAMPLES.QC_TYPE:
+- BLANK / BLANCO / PRBLANCO -> Blue = 0, Red = -0.5 * RG and +0.5 * RG (R1, R3, R4; R2 off)
+- CONTROL                   -> Blue = CV, Red = 0.9 * CV and 1.1 * CV (R1, R3, R4; R2 off)
+- All other QC_TYPEs        -> Standard Shewhart 1s, 2s, 3s around C_CTR_X (R1, R2a, R3, R4)
 }

@@ -66,8 +66,12 @@ generate_dummy_qc_data <- function(n_batches = 30L, seed = 42L) {
         vals[15:20] <- seq(1340, 1490, length.out = 6) # R4 (6x rising trend)
       }
     } else {
-      vals <- stats::rnorm(n_batches, mean = sp$x, sd = sp$sd * 0.6)
-      if (n_batches >= 11L) vals[11] <- sp$x + 2.3 * sp$sd # BLANK 2s R1 violation
+      # BLANK: CLAMP_LOW = "<0.05" -> red lines at -0.025 and +0.025
+      vals <- stats::rnorm(n_batches, mean = 0.0, sd = 0.008)
+      if (n_batches >= 15L) {
+        vals[11] <-  0.032  # Above +0.5 * RG -> R1
+        vals[15] <- -0.031  # Below -0.5 * RG -> R1
+      }
     }
 
     for (b in seq_len(n_batches)) {
@@ -84,6 +88,7 @@ generate_dummy_qc_data <- function(n_batches = 30L, seed = 42L) {
           SAMPLE_NUMBER     = sample_id,
           TEXT_ID           = sprintf("QC-%d-%d", b, r),
           SAMPLE_TYPE       = sp$stype,
+          QC_TYPE           = sp$stype,
           SAMPLE_NAME       = sp$qc,
           BATCH             = batch_code,
           ORDER_NUMBER      = r * 10L,

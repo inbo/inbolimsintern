@@ -237,7 +237,8 @@ get_qc_chart_js <- function() {
 
     // Draw individual data points (both evaluated points and within-batch replicates)
     var tooltip = ensureTooltip();
-    pts.forEach(function(pt) {
+    var orderedPts = pts.filter(function(p) { return !p.is_eval; }).concat(evalPts);
+    orderedPts.forEach(function(pt) {
       if (pt.val === null || !isFinite(pt.val)) return;
       var cx = xPx(pt.batchnr);
       var rawY = yPx(pt.val);
@@ -467,8 +468,9 @@ render_qc_report_html <- function(combo_results,
     "    <ul>\n",
     "      <li><strong>Matrixreferentie (PRCONTROL) / Blanco (BLANK):</strong> Klassieke Shewhart grenzen (CTR_X met 1s/2s/3s; bij BLANK geldt R1 vanaf 2s). Regels R1, R2a, R3, R4 actief.</li>\n",
     "      <li><strong>Kalibratiecontrole (CONTROL - CTR RF):</strong> Blauwe lijn = CV (C_CERTIFIED_VALUE), rode lijnen = 0.9x CV en 1.1x CV. Regels R1, R3, R4 actief (R2 uitgeschakeld).</li>\n",
-    "      <li><strong>Procedureblanco (PRBLANCO - CTR PBL):</strong> Blauwe lijn = 0, rode lijn = 0.5x rapportagegrens (COMPONENT.CLAMP_LOW). Regels R1, R3, R4 actief (R2 uitgeschakeld).</li>\n",
-    "      <li>Punt telt niet mee (herhaling): blauwe bol, eval = .</li>\n",
+    "      <li><strong>Blanco &amp; Procedureblanco (QC_TYPE = BLANK / PRBLANCO):</strong> Blauwe lijn = 0, rode lijnen = -0.5x en +0.5x rapportagegrens (COMPONENT.CLAMP_LOW). Regels R1, R3, R4 actief (R2 uitgeschakeld).</li>\n",
+    "      <li><strong>Kalibratiecontrole (QC_TYPE = CONTROL):</strong> Blauwe lijn = CV (C_CERTIFIED_VALUE), rode lijnen = 0.9x CV en 1.1x CV. Regels R1, R3, R4 actief (R2 uitgeschakeld).</li>\n",
+    "      <li><strong>Overige types (o.a. PRCONTROL Matrixreferentie, STANDARD):</strong> Klassieke Shewhart grenzen (CTR_X met 1s, 2s, 3s). Regels R1, R2a, R3, R4 actief.</li>\n",    "      <li>Punt telt niet mee (herhaling): blauwe bol, eval = .</li>\n",
     "      <li>Correct punt: groene bol, eval = --------</li>\n",
     "      <li>R1 (buiten rode grens) of R2a (2x buiten 2s, enkel Shewhart): rode bol</li>\n",
     "      <li>R3 (9x zelfde kant doelwaarde) of R4 (6x stijgende/dalende trend): oranje bol</li>\n",

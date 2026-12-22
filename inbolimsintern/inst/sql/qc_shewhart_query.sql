@@ -24,13 +24,16 @@ LatestProd AS (
 ),
 FilteredResults AS (
     SELECT
-        DENSE_RANK() OVER (
-            PARTITION BY r.ANALYSIS, s.SAMPLE_NAME, r.NAME
-            ORDER BY b.C_DATE_BATCHRUN DESC, bo.BATCH DESC
+        CAST(
+            DENSE_RANK() OVER (
+                PARTITION BY r.ANALYSIS, s.SAMPLE_NAME, r.NAME
+                ORDER BY COALESCE(b.C_DATE_BATCHRUN, r.ENTERED_ON) DESC, bo.BATCH DESC
+            ) AS INT
         ) AS RECENT_BATCH_RANK,
         s.SAMPLE_NUMBER,
         s.TEXT_ID,
         s.SAMPLE_TYPE,
+        qcs.QC_TYPE,
         s.SAMPLE_NAME,
         bo.BATCH,
         bo.ORDER_NUMBER,
@@ -47,6 +50,7 @@ FilteredResults AS (
         ps.C_CTR_SD,
         ps.PRODUCT,
         ps.VERSION,
+        COALESCE(b.C_DATE_BATCHRUN, r.ENTERED_ON) AS SORT_BATCHDATE,
         b.C_DATE_BATCHRUN
     FROM LatestComp lc
     INNER JOIN result r ON r.ANALYSIS = lc.ANALYSIS AND r.NAME = lc.NAME
@@ -66,7 +70,8 @@ FilteredResults AS (
       AND r.ENTERED_ON > CONVERT(datetime, {{EARLIEST}}, 120)
       AND r.ENTERED_ON <= CONVERT(datetime, {{LATEST}}, 120)
       AND r.NUMERIC_ENTRY IS NOT NULL
-      AND s.SAMPLE_TYPE <> 'DUP'
+      AND (s.SAMPLE_TYPE IS NULL OR s.SAMPLE_TYPE <> 'DUP')
+      AND (qcs.QC_TYPE IS NULL OR qcs.QC_TYPE <> 'DUP')
       AND r.STATUS IN ('E', 'M', 'A')
       AND ps.C_CTR_ADD = 'T'
 ),
@@ -76,17 +81,22 @@ RecentSubset AS (
     WHERE RECENT_BATCH_RANK <= {{MAX_POINTS}}
 )
 SELECT
-    DENSE_RANK() OVER (
-        PARTITION BY ANALYSIS, SAMPLE_NAME, NAME
-        ORDER BY C_DATE_BATCHRUN ASC, BATCH ASC
+    CAST(
+        DENSE_RANK() OVER (
+            PARTITION BY ANALYSIS, SAMPLE_NAME, NAME
+            ORDER BY SORT_BATCHDATE ASC, BATCH ASC
+        ) AS INT
     ) AS BATCHNR,
-    ROW_NUMBER() OVER (
-        PARTITION BY BATCH, ANALYSIS, NAME, SAMPLE_NAME
-        ORDER BY ENTERED_ON
+    CAST(
+        ROW_NUMBER() OVER (
+            PARTITION BY BATCH, ANALYSIS, NAME, SAMPLE_NAME
+            ORDER BY ORDER_NUMBER ASC, ENTERED_ON ASC
+        ) AS INT
     ) AS REPLICATE_NUMBER,
     SAMPLE_NUMBER,
     TEXT_ID,
     SAMPLE_TYPE,
+    QC_TYPE,
     SAMPLE_NAME,
     BATCH,
     ORDER_NUMBER,
@@ -94,7 +104,7 @@ SELECT
     NAME,
     CLAMP_LOW,
     NUMERIC_ENTRY,
-    TRY_CAST(REPLACE(RAW_ENTRY, ',', '.') AS FLOAT) AS ENTRY,
+    COALESCE(TRY_CAST(REPLACE(RAW_ENTRY, ',', '.') AS FLOAT), CAST(NUMERIC_ENTRY AS FLOAT)) AS ENTRY,
     ENTERED_ON,
     UNITS,
     C_CERTIFIED_VALUE,

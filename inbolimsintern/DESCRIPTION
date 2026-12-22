@@ -1,8 +1,8 @@
 Package: inbolimsintern
 Type: Package
 Title: FUNCTIONALITY EXTENSION of the INBO LIMS SYSTEM via R
-Version: 0.2.3.7
-Date: 2026-09-23
+Version: 0.3.0
+Date: 2026-12-22
 Author: Pieter Verschelde
 Maintainer: Pieter Verschelde <pieter.verschelde@inbo.be>
 Description: Some utilities that expand the Lims program in INBO. The routines are called by the lims program itself. The target audience for this package is the LIMS server and the LIMS administrators.

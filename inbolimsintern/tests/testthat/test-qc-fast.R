@@ -34,19 +34,27 @@ test_that("build_qc_sql_from_template substitutes and quotes parameters safely",
   expect_match(sql, "R<=30", fixed = TRUE)
 })
 
-test_that("CTR PBL (PRBLANCO) draws blue=0, red=0.5*CLAMP_LOW and disables R2", {
+test_that("BLANK and PRBLANCO in QC_TYPE draw blue=0 and symmetric +/-0.5*CLAMP_LOW red borders", {
   df <- generate_dummy_qc_data(n_batches = 12L)
-  pbl <- df[df$SAMPLE_TYPE == "PRBLANCO" & df$REPLICATE_NUMBER == 1L, ]
-  pbl$CLAMP_LOW <- "< 0,20" # RG = 0.20 -> red line at 0.10
-  pbl$ENTRY <- rep(0.08, nrow(pbl)) # High consecutive values below 0.10 (would trigger 2s R2 if active)
-  pbl$ENTRY[4] <- 0.12 # Above 0.5 * RG -> must trigger R1
-
-  res <- elc_prepare_combo(pbl)
-  expect_equal(res$chart$chartMode, "CTR_PBL")
-  expect_equal(res$borders$val, c(0, 0.10))
-  expect_false(any(grepl("R2", res$plot_data$EVAL, fixed = TRUE)))
-  expect_match(res$plot_data$EVAL[4], "^R1")
+  
+  for (qtype in c("PRBLANCO", "BLANK")) {
+    sub <- df[df$QC_TYPE == qtype & df$REPLICATE_NUMBER == 1L, ]
+    sub$QC_TYPE     <- qtype
+    sub$SAMPLE_TYPE <- "CONTROL" # Prove QC_TYPE takes precedence over SAMPLE_TYPE!
+    sub$CLAMP_LOW   <- "< 0,20"  # RG = 0.20 -> red lines at -0.10 and +0.10
+    sub$ENTRY       <- rep(0.05, nrow(sub))
+    sub$ENTRY[3]    <-  0.12     # > +0.5 * RG -> R1
+    sub$ENTRY[6]    <- -0.11     # < -0.5 * RG -> R1
+    
+    res <- elc_prepare_combo(sub)
+    expect_equal(res$chart$chartMode, "CTR_PBL")
+    expect_equal(res$borders$val, c(-0.10, 0, 0.10))
+    expect_false(any(grepl("R2", res$plot_data$EVAL, fixed = TRUE)))
+    expect_match(res$plot_data$EVAL[3], "^R1")
+    expect_match(res$plot_data$EVAL[6], "^R1")
+  }
 })
+
 
 test_that("CTR RF (CONTROL) draws blue=CV, red=0.9*CV & 1.1*CV and disables R2", {
   df <- generate_dummy_qc_data(n_batches = 12L)
